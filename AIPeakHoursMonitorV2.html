@@ -1,0 +1,2342 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>AI Peak Hours Monitor</title>
+        <meta
+            name="description"
+            content="Check peak hours for Claude (Anthropic) and GLM (Z.AI/Zhipu) in real time. Mon–Fri, local timezone."
+        />
+        <meta property="og:title" content="Peak Hours Monitor — Claude & GLM" />
+        <meta
+            property="og:description"
+            content="Real-time peak hours dashboard for Claude and GLM providers. Weekdays, local timezone."
+        />
+        <meta property="og:type" content="website" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600;700&family=IBM+Plex+Sans:wght@300;400;600&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            *,
+            *::before,
+            *::after {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            :root {
+                --font-sans:
+                    "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+                --font-mono:
+                    "IBM Plex Mono", "SF Mono", "Cascadia Code", monospace;
+            }
+
+            /* === Theme: Dark === */
+            [data-theme="dark"] {
+                --bg: #0c0c0c;
+                --bg-card: #141816;
+                --bg-card-alt: #161616;
+                --text: #ebebeb;
+                --text-dim: #9a9a9a;
+                --border: #242926;
+                --border-subtle: #1e2220;
+                --bar-bg: #282828;
+
+                --claude-peak: #f87171;
+                --claude-peak-glow: rgba(248, 113, 113, 0.15);
+                --claude-safe: #34d399;
+                --claude-safe-glow: rgba(52, 211, 153, 0.25);
+
+                --glm-peak: #fbbf24;
+                --glm-peak-glow: rgba(251, 191, 36, 0.15);
+                --glm-safe: #34d399;
+                --glm-safe-glow: rgba(52, 211, 153, 0.25);
+
+                --xiaomi-peak: #fb923c;
+                --xiaomi-peak-glow: rgba(251, 146, 60, 0.15);
+                --xiaomi-safe: #34d399;
+                --xiaomi-safe-glow: rgba(52, 211, 153, 0.25);
+
+                --accent: #e0b590;
+                --toggle-bg: #1e1e1e;
+                --link: #e0b590;
+                --promo-bg: #1a180a;
+                --promo-border: #3a3210;
+                --promo-text: #a09050;
+                --promo-accent: #f0c040;
+            }
+
+            /* === Theme: Brand === */
+            [data-theme="brand"] {
+                --bg: #faf6f1;
+                --bg-card: #fff;
+                --bg-card-alt: #fdfaf6;
+                --text: #1a1a1a;
+                --text-dim: #8a7a6a;
+                --border: #e0d6ca;
+                --border-subtle: #ede7df;
+                --bar-bg: #ede7df;
+
+                --claude-peak: #c62828;
+                --claude-peak-glow: rgba(198, 40, 40, 0.08);
+                --claude-safe: #2e7d32;
+                --claude-safe-glow: rgba(46, 125, 50, 0.12);
+
+                --glm-peak: #e65100;
+                --glm-peak-glow: rgba(230, 81, 0, 0.08);
+                --glm-safe: #2e7d32;
+                --glm-safe-glow: rgba(46, 125, 50, 0.12);
+
+                --xiaomi-peak: #ea580c;
+                --xiaomi-peak-glow: rgba(234, 88, 12, 0.08);
+                --xiaomi-safe: #2e7d32;
+                --xiaomi-safe-glow: rgba(46, 125, 50, 0.12);
+
+                --accent: #c4956a;
+                --toggle-bg: #ede7df;
+                --link: #9a6b42;
+                --promo-bg: #fdf8ed;
+                --promo-border: #e8d9a8;
+                --promo-text: #8a7a50;
+                --promo-accent: #b89520;
+            }
+
+            body {
+                font-family: var(--font-sans);
+                background: var(--bg);
+                color: var(--text);
+                min-height: 100dvh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 2rem 1rem;
+                transition:
+                    background 0.4s,
+                    color 0.4s;
+            }
+
+            /* === Top Buttons === */
+            .top-bar {
+                position: fixed;
+                top: 1rem;
+                right: 1rem;
+                display: flex;
+                gap: 0.5rem;
+                z-index: 10;
+            }
+            .top-btn {
+                background: var(--toggle-bg);
+                border: 1px solid var(--border);
+                color: var(--text-dim);
+                height: 2.2rem;
+                padding: 0 0.6rem;
+                border-radius: 0.5rem;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.3rem;
+                font-family: var(--font-mono);
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.05em;
+                transition:
+                    background 0.3s,
+                    border-color 0.3s,
+                    color 0.3s;
+            }
+            .top-btn svg {
+                width: 15px;
+                height: 15px;
+                stroke: currentColor;
+                fill: none;
+                stroke-width: 1.8;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .top-btn:hover {
+                border-color: var(--accent);
+                color: var(--text);
+            }
+            .top-btn.active {
+                color: var(--claude-safe);
+                border-color: var(--claude-safe);
+            }
+
+            /* === Main === */
+            main {
+                max-width: 760px;
+                width: 100%;
+                text-align: center;
+            }
+
+            h1 {
+                font-size: clamp(0.85rem, 3vw, 1rem);
+                font-weight: 400;
+                letter-spacing: 0.15em;
+                color: var(--text-dim);
+                margin-bottom: 0.4rem;
+                text-transform: uppercase;
+            }
+
+            .main-clock {
+                font-family: var(--font-mono);
+                font-size: clamp(1rem, 3.5vw, 1.4rem);
+                font-weight: 300;
+                letter-spacing: 0.06em;
+                color: var(--text);
+                margin-bottom: 2rem;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* === Provider Cards Grid === */
+            .cards-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 1rem;
+                margin-bottom: 1.5rem;
+            }
+            @media (max-width: 640px) {
+                .cards-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            .provider-card {
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 1.5rem 1.2rem 1.2rem;
+                position: relative;
+                overflow: hidden;
+                transition:
+                    background 0.4s,
+                    border-color 0.4s;
+            }
+            .provider-card::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 2px;
+                background: var(--indicator-color, var(--bar-bg));
+                transition: background 0.8s ease;
+            }
+
+            .card-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 1.2rem;
+            }
+            .card-provider {
+                font-size: 0.68rem;
+                font-weight: 600;
+                letter-spacing: 0.15em;
+                text-transform: uppercase;
+                color: var(--text-dim);
+                text-align: left;
+            }
+            .card-provider-name {
+                font-size: 1.1rem;
+                font-weight: 700;
+                letter-spacing: -0.01em;
+                color: var(--text);
+                margin-top: 2px;
+            }
+            .card-dot {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background: var(--indicator-color, var(--bar-bg));
+                box-shadow: 0 0 12px var(--indicator-color, transparent);
+                transition:
+                    background 0.8s ease,
+                    box-shadow 0.8s ease;
+                flex-shrink: 0;
+            }
+            .card-dot.pulse {
+                animation: dot-pulse 2s ease-in-out infinite;
+            }
+            @keyframes dot-pulse {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                50% {
+                    opacity: 0.35;
+                }
+            }
+
+            .card-status-text {
+                font-family: var(--font-mono);
+                font-size: clamp(1.6rem, 5vw, 2.2rem);
+                font-weight: 700;
+                letter-spacing: 0.02em;
+                color: var(--indicator-color, var(--text));
+                transition: color 0.8s ease;
+                line-height: 1.1;
+                margin-bottom: 0.3rem;
+            }
+            .card-status-sub {
+                font-size: 0.78rem;
+                color: var(--text-dim);
+                font-weight: 300;
+                margin-bottom: 1.2rem;
+            }
+
+            .card-countdown {
+                font-family: var(--font-mono);
+                font-size: clamp(1.3rem, 4vw, 1.8rem);
+                font-weight: 300;
+                letter-spacing: 0.05em;
+                color: var(--text);
+                margin-bottom: 0.25rem;
+                font-variant-numeric: tabular-nums;
+            }
+            .card-countdown-label {
+                font-size: 0.7rem;
+                color: var(--text-dim);
+                text-transform: uppercase;
+                letter-spacing: 0.1em;
+                margin-bottom: 1rem;
+            }
+
+            /* Progress bar inside card */
+            .card-progress-wrap {
+                width: 100%;
+                height: 4px;
+                background: var(--bar-bg);
+                border-radius: 3px;
+                overflow: hidden;
+                margin-bottom: 1rem;
+            }
+            .card-progress-bar {
+                height: 100%;
+                border-radius: 2px;
+                transition: width 1s linear;
+            }
+
+            .card-peak-window {
+                display: flex;
+                align-items: baseline;
+                gap: 0.5rem;
+                justify-content: center;
+            }
+            .card-peak-label {
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 0.1em;
+                color: var(--text-dim);
+                font-family: var(--font-sans);
+            }
+            .card-peak-value {
+                font-family: var(--font-mono);
+                font-size: 0.9rem;
+                font-weight: 600;
+                color: var(--text);
+                letter-spacing: 0.02em;
+            }
+            .card-peak-provider {
+                font-family: var(--font-mono);
+                font-size: 0.65rem;
+                color: var(--text-dim);
+                text-align: center;
+                margin-top: 0.25rem;
+                letter-spacing: 0.03em;
+            }
+
+            /* === Promo Banner === */
+            .promo-banner {
+                margin-bottom: 1.5rem;
+                border: 1px solid var(--promo-border);
+                background: var(--promo-bg);
+                padding: 0.8rem 1rem;
+                display: flex;
+                align-items: flex-start;
+                gap: 0.75rem;
+                border-radius: 8px;
+                animation: promo-fade-in 0.4s ease;
+            }
+            @keyframes promo-fade-in {
+                from {
+                    opacity: 0;
+                    transform: translateY(6px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+            .promo-icon {
+                font-size: 0.85rem;
+                color: var(--promo-accent);
+                font-family: var(--font-mono);
+                font-weight: 700;
+                flex-shrink: 0;
+                margin-top: 1px;
+            }
+            .promo-text {
+                font-size: 0.78rem;
+                color: var(--promo-text);
+                line-height: 1.5;
+                text-align: left;
+            }
+            .promo-text strong {
+                color: var(--promo-accent);
+                font-weight: 600;
+            }
+
+            /* === Provider Section (Card + Promo) === */
+            .provider-section {
+                display: flex;
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+
+            .promo-section {
+                background: var(--promo-bg);
+                border: 1px solid var(--promo-border);
+                border-radius: 8px;
+                padding: 0.6rem 0.8rem;
+                position: relative;
+                animation: promo-fade-in 0.4s ease;
+                transition:
+                    padding 0.3s ease,
+                    background 0.4s,
+                    border-color 0.4s;
+            }
+            .promo-section.collapsed .promo-content {
+                display: none;
+            }
+            .promo-section.collapsed {
+                padding: 0.35rem 0.8rem;
+            }
+            .promo-toggle {
+                position: absolute;
+                top: 0.35rem;
+                right: 0.5rem;
+                background: none;
+                border: none;
+                color: var(--promo-accent);
+                cursor: pointer;
+                font-size: 0.85rem;
+                font-weight: 700;
+                padding: 0.15rem 0.3rem;
+                line-height: 1;
+                opacity: 0.7;
+                transition: opacity 0.2s;
+                font-family: var(--font-mono);
+            }
+            .promo-toggle:hover {
+                opacity: 1;
+            }
+            .promo-content {
+                margin-top: 0.1rem;
+            }
+            .promo-header {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                margin-bottom: 0.25rem;
+            }
+            .promo-section .promo-icon {
+                font-size: 0.75rem;
+                flex-shrink: 0;
+            }
+            .promo-section .promo-text {
+                font-size: 0.72rem;
+                line-height: 1.45;
+            }
+
+            /* === Weekly Timeline === */
+            .weekly-timeline {
+                margin-bottom: 2rem;
+            }
+            .wt-label {
+                font-size: 0.68rem;
+                text-transform: uppercase;
+                letter-spacing: 0.12em;
+                color: var(--text-dim);
+                margin-bottom: 0.6rem;
+                text-align: left;
+            }
+            .wt-days {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                gap: 3px;
+            }
+            .wt-row {
+                display: flex;
+                align-items: center;
+                height: 18px;
+            }
+            .wt-row.is-today {
+                height: 26px;
+            }
+            .wt-day-label {
+                font-size: 0.6rem;
+                font-family: var(--font-mono);
+                color: var(--text-dim);
+                width: 2rem;
+                flex-shrink: 0;
+                text-align: right;
+                padding-right: 0.5rem;
+                letter-spacing: 0.03em;
+            }
+            .wt-row.is-today .wt-day-label {
+                color: var(--text);
+                font-weight: 700;
+                font-size: 0.65rem;
+            }
+            .wt-bar-wrap {
+                position: relative;
+                flex: 1;
+                height: 100%;
+                border-radius: 4px;
+                overflow: hidden;
+                display: flex;
+                flex-direction: row;
+            }
+            .wt-row.is-today .wt-bar-wrap {
+                border-radius: 5px;
+            }
+
+            .wt-seg {
+                height: 100%;
+                cursor: pointer;
+            }
+            .wt-seg-offpeak {
+                background: var(--bar-bg);
+            }
+            .wt-seg-claude-peak {
+                background: var(--claude-peak);
+                opacity: 0.5;
+            }
+            .wt-seg-glm-peak {
+                background: var(--glm-peak);
+                opacity: 0.5;
+            }
+            .wt-seg-xiaomi-peak {
+                background: var(--xiaomi-peak);
+                opacity: 0.5;
+            }
+            .wt-seg.past {
+                opacity: 0.15 !important;
+            }
+            .wt-seg.current {
+                opacity: 0.75 !important;
+            }
+            .wt-row.is-today .wt-seg.current {
+                opacity: 0.9 !important;
+            }
+
+            /* Now indicator */
+            .wt-now {
+                position: absolute;
+                top: -3px;
+                bottom: -3px;
+                width: 2px;
+                background: var(--text);
+                z-index: 3;
+                pointer-events: none;
+                border-radius: 1px;
+            }
+            .wt-now::before {
+                content: "";
+                position: absolute;
+                top: -2px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 0;
+                height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-top: 5px solid var(--text);
+            }
+            .wt-now::after {
+                content: "";
+                position: absolute;
+                bottom: -2px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 0;
+                height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-bottom: 5px solid var(--text);
+            }
+
+            /* Time scale */
+            .wt-scale {
+                display: flex;
+                align-items: flex-end;
+                height: 14px;
+                margin-bottom: 2px;
+            }
+            .wt-scale-gutter {
+                width: 2rem;
+                flex-shrink: 0;
+            }
+            .wt-scale-track {
+                position: relative;
+                flex: 1;
+                height: 100%;
+            }
+            .wt-tick {
+                position: absolute;
+                bottom: 0;
+                transform: translateX(-50%);
+                font-size: 0.55rem;
+                font-family: var(--font-mono);
+                color: var(--text-dim);
+                opacity: 0.6;
+                line-height: 1;
+                white-space: nowrap;
+            }
+            .wt-tick:first-child {
+                transform: translateX(0);
+            }
+            .wt-tick:last-child {
+                transform: translateX(-100%);
+            }
+            .wt-tick::after {
+                content: "";
+                position: absolute;
+                bottom: -3px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: 1px;
+                height: 3px;
+                background: var(--text-dim);
+                opacity: 0.3;
+            }
+            .wt-tick:first-child::after {
+                left: 0;
+                transform: none;
+            }
+            .wt-tick:last-child::after {
+                left: auto;
+                right: 0;
+                transform: none;
+            }
+
+            /* Legend */
+            .wt-legend {
+                display: flex;
+                gap: 1rem;
+                justify-content: center;
+                margin-top: 0.6rem;
+                font-size: 0.62rem;
+                color: var(--text-dim);
+            }
+            .wt-legend-item {
+                display: flex;
+                align-items: center;
+                gap: 0.3rem;
+            }
+            .wt-legend-swatch {
+                width: 10px;
+                height: 10px;
+                border-radius: 2px;
+            }
+            .wt-legend-swatch.claude-peak {
+                background: var(--claude-peak);
+                opacity: 0.5;
+            }
+            .wt-legend-swatch.glm-peak {
+                background: var(--glm-peak);
+                opacity: 0.5;
+            }
+            .wt-legend-swatch.xiaomi-peak {
+                background: var(--xiaomi-peak);
+                opacity: 0.5;
+            }
+            .wt-legend-swatch.offpeak {
+                background: var(--bar-bg);
+            }
+
+            /* Floating tooltip */
+            .wt-tooltip {
+                position: fixed;
+                pointer-events: none;
+                background: var(--bg-card);
+                color: var(--text);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 0.35rem 0.6rem;
+                font-size: 0.72rem;
+                font-family: var(--font-mono);
+                white-space: nowrap;
+                z-index: 100;
+                opacity: 0;
+                transition: opacity 0.12s;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+            }
+            .wt-tooltip.visible {
+                opacity: 1;
+            }
+
+            /* === Info Card (Service Status) === */
+            .info-card {
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 1.2rem 1.5rem;
+                text-align: left;
+                margin-bottom: 1rem;
+                transition:
+                    background 0.4s,
+                    border-color 0.4s;
+            }
+            .info-card h2 {
+                font-size: 0.68rem;
+                text-transform: uppercase;
+                letter-spacing: 0.12em;
+                color: var(--text-dim);
+                margin-bottom: 0.8rem;
+            }
+            .status-row {
+                display: flex;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 0.25rem 0;
+                font-size: 0.82rem;
+            }
+            .status-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }
+            .status-dot.operational {
+                background: var(--claude-safe);
+            }
+            .status-dot.degraded_performance {
+                background: var(--glm-peak);
+            }
+            .status-dot.partial_outage,
+            .status-dot.major_outage {
+                background: var(--claude-peak);
+            }
+            .status-dot.under_maintenance {
+                background: var(--text-dim);
+            }
+            .status-name {
+                flex: 1;
+                color: var(--text);
+                opacity: 0.8;
+            }
+            .status-label {
+                font-size: 0.75rem;
+                color: var(--text-dim);
+                font-family: var(--font-mono);
+            }
+            .status-incident {
+                margin-top: 0.5rem;
+                padding-top: 0.5rem;
+                border-top: 1px solid var(--border);
+                font-size: 0.78rem;
+                color: var(--glm-peak);
+                line-height: 1.4;
+            }
+            .status-link {
+                display: block;
+                margin-top: 0.5rem;
+                font-size: 0.72rem;
+                color: var(--link);
+                text-decoration: none;
+            }
+            .status-link:hover {
+                text-decoration: underline;
+            }
+
+            .glm-status-note {
+                margin-top: 0.6rem;
+                padding-top: 0.6rem;
+                border-top: 1px solid var(--border);
+                font-size: 0.72rem;
+                color: var(--text-dim);
+            }
+            .glm-status-note a {
+                color: var(--link);
+                text-decoration: none;
+            }
+            .glm-status-note a:hover {
+                text-decoration: underline;
+            }
+
+            /* === TZ Info === */
+            .tz-info {
+                font-size: 0.75rem;
+                color: var(--text-dim);
+                margin-bottom: 1.5rem;
+                font-family: var(--font-mono);
+            }
+
+            /* === Notification Banner === */
+            .notif-banner {
+                margin-bottom: 1.5rem;
+                padding: 0.6rem 1rem;
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 0.6rem;
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                font-size: 0.82rem;
+                color: var(--text-dim);
+                animation: notif-fade-in 0.4s ease;
+            }
+            @keyframes notif-fade-in {
+                from {
+                    opacity: 0;
+                    transform: translateY(6px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+            .notif-banner svg {
+                width: 18px;
+                height: 18px;
+                stroke: var(--text-dim);
+                fill: none;
+                stroke-width: 1.8;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                flex-shrink: 0;
+            }
+            .notif-banner-text {
+                flex: 1;
+                text-align: left;
+                line-height: 1.4;
+            }
+            .notif-banner-btn {
+                background: var(--claude-safe);
+                color: #fff;
+                border: none;
+                padding: 0.35rem 0.75rem;
+                border-radius: 0.4rem;
+                font-size: 0.78rem;
+                font-weight: 600;
+                cursor: pointer;
+                white-space: nowrap;
+                transition: opacity 0.2s;
+            }
+            .notif-banner-btn:hover {
+                opacity: 0.85;
+            }
+            .notif-banner-close {
+                background: none;
+                border: none;
+                color: var(--text-dim);
+                cursor: pointer;
+                padding: 0.2rem;
+                font-size: 1.1rem;
+                line-height: 1;
+                opacity: 0.6;
+                transition: opacity 0.2s;
+            }
+            .notif-banner-close:hover {
+                opacity: 1;
+            }
+
+            /* === Footer === */
+            footer {
+                margin-top: 2rem;
+                text-align: center;
+                font-size: 0.72rem;
+                color: var(--text);
+                opacity: 0.5;
+            }
+            footer a {
+                color: var(--link);
+                text-decoration: none;
+                opacity: 1;
+            }
+            footer a:hover {
+                text-decoration: underline;
+            }
+        </style>
+    </head>
+    <body data-theme="dark">
+        <div class="top-bar">
+            <button
+                class="top-btn"
+                id="langToggle"
+                aria-label="Toggle language"
+            >
+                EN
+            </button>
+            <button
+                class="top-btn"
+                id="notifToggle"
+                aria-label="Toggle notifications"
+            ></button>
+            <button
+                class="top-btn"
+                id="themeToggle"
+                aria-label="Toggle theme"
+            ></button>
+        </div>
+
+        <main>
+            <h1 id="pageTitle">Peak Hours Monitor</h1>
+            <div class="main-clock" id="mainClock">LOCAL TIME: --:--:--</div>
+
+            <div class="cards-grid">
+                <!-- Claude Section -->
+                <div class="provider-section">
+                    <div class="provider-card" id="claudeCard">
+                        <div class="card-header">
+                            <div class="card-provider">
+                                <div style="font-size: 0.6rem; opacity: 0.7">
+                                    Anthropic
+                                </div>
+                                <div class="card-provider-name">Claude</div>
+                            </div>
+                            <div class="card-dot" id="claudeDot"></div>
+                        </div>
+                        <div class="card-status-text" id="claudeStatusText">--</div>
+                        <div class="card-status-sub" id="claudeStatusSub"></div>
+                        <div class="card-countdown" id="claudeCountdown">
+                            --:--:--
+                        </div>
+                        <div
+                            class="card-countdown-label"
+                            id="claudeCountdownLabel"
+                        ></div>
+                        <div class="card-progress-wrap">
+                            <div
+                                class="card-progress-bar"
+                                id="claudeProgress"
+                            ></div>
+                        </div>
+                        <div class="card-peak-window">
+                            <span class="card-peak-label" data-i18n="peakWindow"
+                                >Peak window</span
+                            >
+                            <span class="card-peak-value" id="claudePeakWindow"
+                                >--</span
+                            >
+                        </div>
+                        <div
+                            class="card-peak-provider"
+                            id="claudePeakProvider"
+                        ></div>
+                    </div>
+                    <div class="promo-section" id="claudePromo" style="display: none">
+                        <button class="promo-toggle" onclick="togglePromo('claude')" aria-label="Toggle promo">−</button>
+                        <div class="promo-content" id="claudePromoContent"></div>
+                    </div>
+                </div>
+
+                <!-- GLM Section -->
+                <div class="provider-section">
+                    <div class="provider-card" id="glmCard">
+                        <div class="card-header">
+                            <div class="card-provider">
+                                <div style="font-size: 0.6rem; opacity: 0.7">
+                                    Z.AI / Zhipu
+                                </div>
+                                <div class="card-provider-name">GLM</div>
+                            </div>
+                            <div class="card-dot" id="glmDot"></div>
+                        </div>
+                        <div class="card-status-text" id="glmStatusText">--</div>
+                        <div class="card-status-sub" id="glmStatusSub"></div>
+                        <div class="card-countdown" id="glmCountdown">--:--:--</div>
+                        <div
+                            class="card-countdown-label"
+                            id="glmCountdownLabel"
+                        ></div>
+                        <div class="card-progress-wrap">
+                            <div class="card-progress-bar" id="glmProgress"></div>
+                        </div>
+                        <div class="card-peak-window">
+                            <span class="card-peak-label" data-i18n="peakWindow"
+                                >Peak window</span
+                            >
+                            <span class="card-peak-value" id="glmPeakWindow"
+                                >--</span
+                            >
+                        </div>
+                        <div class="card-peak-provider" id="glmPeakProvider"></div>
+                    </div>
+                    <div class="promo-section" id="glmPromo" style="display: none">
+                        <button class="promo-toggle" onclick="togglePromo('glm')" aria-label="Toggle promo">−</button>
+                        <div class="promo-content" id="glmPromoContent"></div>
+                    </div>
+                </div>
+
+                <!-- Xiaomi Section -->
+                <div class="provider-section">
+                    <div class="provider-card" id="xiaomiCard">
+                        <div class="card-header">
+                            <div class="card-provider">
+                                <div style="font-size: 0.6rem; opacity: 0.7">
+                                    Xiaomi
+                                </div>
+                                <div class="card-provider-name">Xiaomi AI</div>
+                            </div>
+                            <div class="card-dot" id="xiaomiDot"></div>
+                        </div>
+                        <div class="card-status-text" id="xiaomiStatusText">--</div>
+                        <div class="card-status-sub" id="xiaomiStatusSub"></div>
+                        <div class="card-countdown" id="xiaomiCountdown">
+                            --:--:--
+                        </div>
+                        <div
+                            class="card-countdown-label"
+                            id="xiaomiCountdownLabel"
+                        ></div>
+                        <div class="card-progress-wrap">
+                            <div
+                                class="card-progress-bar"
+                                id="xiaomiProgress"
+                            ></div>
+                        </div>
+                        <div class="card-peak-window">
+                            <span class="card-peak-label" data-i18n="peakWindow"
+                                >Peak window</span
+                            >
+                            <span class="card-peak-value" id="xiaomiPeakWindow"
+                                >--</span
+                            >
+                        </div>
+                        <div
+                            class="card-peak-provider"
+                            id="xiaomiPeakProvider"
+                        ></div>
+                    </div>
+                    <div class="promo-section" id="xiaomiPromo" style="display: none">
+                        <button class="promo-toggle" onclick="togglePromo('xiaomi')" aria-label="Toggle promo">−</button>
+                        <div class="promo-content" id="xiaomiPromoContent"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notification Banner -->
+            <div class="notif-banner" id="notifBanner" style="display: none">
+                <svg viewBox="0 0 24 24">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <span class="notif-banner-text" data-i18n="notifBanner"
+                    >Get notified when peak hours start or end</span
+                >
+                <button
+                    class="notif-banner-btn"
+                    id="notifBannerBtn"
+                    data-i18n="notifEnable"
+                >
+                    Turn on
+                </button>
+                <button
+                    class="notif-banner-close"
+                    id="notifBannerClose"
+                    aria-label="Close"
+                >
+                    &times;
+                </button>
+            </div>
+
+            <!-- Weekly Timeline -->
+            <div class="weekly-timeline">
+                <div class="wt-label" data-i18n="weeklyOverview">
+                    Weekly overview
+                </div>
+                <div class="wt-days" id="wtDays"></div>
+                <div class="wt-legend">
+                    <span class="wt-legend-item"
+                        ><span class="wt-legend-swatch claude-peak"></span
+                        >Claude</span
+                    >
+                    <span class="wt-legend-item"
+                        ><span class="wt-legend-swatch glm-peak"></span
+                        >GLM</span
+                    >
+                    <span class="wt-legend-item"
+                        ><span class="wt-legend-swatch xiaomi-peak"></span
+                        >Xiaomi</span
+                    >
+                    <span class="wt-legend-item"
+                        ><span class="wt-legend-swatch offpeak"></span
+                        ><span data-i18n="offPeak">Off-peak</span></span
+                    >
+                </div>
+            </div>
+
+            <div class="tz-info" id="tzInfo"></div>
+
+            <!-- Service Status -->
+            <div class="info-card" id="statusCard" style="display: none">
+                <h2 data-i18n="serviceStatus">Service status</h2>
+                <div id="statusRows"></div>
+                <div class="glm-status-note" id="glmStatusNote">
+                    <strong>GLM:</strong>
+                    <span data-i18n="glmNoStatus">No public status API</span>
+                    &mdash;
+                    <a
+                        href="https://docs.z.ai/devpack/faq"
+                        target="_blank"
+                        rel="noopener"
+                        >docs.z.ai</a
+                    >
+                </div>
+                <a
+                    class="status-link"
+                    href="https://status.claude.com"
+                    target="_blank"
+                    rel="noopener"
+                    >status.claude.com &rarr;</a
+                >
+            </div>
+
+            <footer>
+                <p>
+                    <a
+                        href="https://support.claude.com"
+                        target="_blank"
+                        rel="noopener"
+                        >support.claude.com</a
+                    >
+                    &middot;
+                    <a
+                        href="https://bigmodel.cn/pricing"
+                        target="_blank"
+                        rel="noopener"
+                        >bigmodel.cn/pricing</a
+                    >
+                </p>
+                <p style="margin-top: 0.3rem" data-i18n="notAffiliated">
+                    Not affiliated with Anthropic or Zhipu AI
+                </p>
+            </footer>
+        </main>
+
+        <!-- Tooltip -->
+        <div class="wt-tooltip" id="wtTooltip"></div>
+
+        <script>
+            // Error display helper
+            window.onerror = function (msg, src, line, col, err) {
+                var d = document.getElementById("jsError");
+                if (d) {
+                    d.textContent = "JS Error: " + msg + " (line " + line + ")";
+                    d.style.display = "block";
+                }
+            };
+        </script>
+        <div
+            id="jsError"
+            style="
+                display: none;
+                color: #f87171;
+                background: #1a0000;
+                border: 1px solid #f87171;
+                padding: 12px;
+                margin: 12px;
+                border-radius: 8px;
+                font-family: monospace;
+                font-size: 13px;
+                text-align: left;
+                white-space: pre-wrap;
+                max-width: 760px;
+                margin-left: auto;
+                margin-right: auto;
+            "
+        ></div>
+        <script>
+            (() => {
+                // Safe localStorage wrapper
+                var ls = {
+                    get: function (k) {
+                        try {
+                            return localStorage.getItem(k);
+                        } catch (e) {
+                            return null;
+                        }
+                    },
+                    set: function (k, v) {
+                        try {
+                            localStorage.setItem(k, v);
+                        } catch (e) {}
+                    },
+                    del: function (k) {
+                        try {
+                            localStorage.removeItem(k);
+                        } catch (e) {}
+                    },
+                };
+
+                var DAY_MS = 86400000;
+                var prevClaudeStatus = null;
+                var prevGlmStatus = null;
+                var prevXiaomiStatus = null;
+
+                // === i18n ===
+                var LANGS = {
+                    en: {
+                        pageTitle: "Peak Hours Monitor",
+                        peak: "PEAK",
+                        offPeak: "OFF-PEAK",
+                        weekend: "Weekend — limits relaxed",
+                        sessionLimits: "Session limits apply",
+                        unrestricted: "Unrestricted usage",
+                        localTime: "Local time",
+                        peakWindow: "Peak window",
+                        day: "Day",
+                        weeklyOverview: "Weekly overview",
+                        offPeak: "Off-peak",
+                        serviceStatus: "Service status",
+                        glmNoStatus: "No public status API",
+                        notAffiliated:
+                            "Not affiliated with Anthropic or Zhipu AI",
+                        notifBanner:
+                            "Get notified when peak hours start or end for either provider",
+                        notifEnable: "Turn on",
+                        peakStartsIn: "Peak starts in",
+                        offPeakIn: "Off-peak in",
+                        nextPeakIn: "Next peak in",
+                        localTimeLabel: "LOCAL TIME",
+                        claudePeakTip: "Claude Peak",
+                        glmPeakTip: "GLM Peak",
+                        offPeakTip: "Off-peak",
+                        naWeekend: "N/A (weekend)",
+                        notifClaudePeak: {
+                            title: "Claude Peak Started",
+                            body: "Session limits are now active.",
+                        },
+                        notifClaudeOff: {
+                            title: "Claude Off-Peak",
+                            body: "Unrestricted usage.",
+                        },
+                        notifGlmPeak: {
+                            title: "GLM Peak Started",
+                            body: "3x quota consumption active.",
+                        },
+                        notifGlmOff: {
+                            title: "GLM Off-Peak",
+                            body: "Normal quota rates.",
+                        },
+                        notifXiaomiPeak: {
+                            title: "Xiaomi Peak Started",
+                            body: "Standard pricing active.",
+                        },
+                        notifXiaomiOff: {
+                            title: "Xiaomi Off-Peak",
+                            body: "20% discount active.",
+                        },
+                        promoGlmTitle: "GLM 1× Off-Peak Quota",
+                        promoGlmText:
+                            "<strong>GLM-5.1 &amp; GLM-5-Turbo</strong> at 1x quota during off-peak hours. Valid through end of June 2026.",
+                        promoGlmPeak: "Standard 3x rate applies during peak.",
+                        promoClaudeTitle: "Claude Enterprise Promo",
+                        promoClaudeText:
+                            "<strong>$1,000 in Claude Code &amp; Claude Cowork credits</strong> for every seat activated before July 2.",
+                        promoClaudePeak: "Priority access at high traffic times included.",
+                        promoXiaomiTitle: "Xiaomi 20% Off-Peak Discount",
+                        promoXiaomiText:
+                            "<strong>Xiaomi AI</strong> offers 20% off during off-peak hours (9:00 AM – 5:00 PM PDT).",
+                        promoXiaomiPeak: "Standard pricing applies during peak hours.",
+                    },
+                    es: {
+                        pageTitle: "Monitor de Horas Pico",
+                        peak: "PICO",
+                        offPeak: "FUERA DE PICO",
+                        weekend: "Fin de semana — límites relajados",
+                        sessionLimits: "Límites de sesión activos",
+                        unrestricted: "Uso sin restricciones",
+                        localTime: "Hora local",
+                        peakWindow: "Ventana pico",
+                        day: "Día",
+                        weeklyOverview: "Resumen semanal",
+                        offPeak: "Fuera de pico",
+                        serviceStatus: "Estado del servicio",
+                        glmNoStatus: "Sin API de estado pública",
+                        notAffiliated: "No afiliado con Anthropic ni Zhipu AI",
+                        notifBanner:
+                            "Recibe notificaciones al iniciar o terminar horas pico de cualquier proveedor",
+                        notifEnable: "Activar",
+                        peakStartsIn: "Pico empieza en",
+                        offPeakIn: "Fuera de pico en",
+                        nextPeakIn: "Próximo pico en",
+                        localTimeLabel: "HORA LOCAL",
+                        claudePeakTip: "Claude Pico",
+                        glmPeakTip: "GLM Pico",
+                        offPeakTip: "Fuera de pico",
+                        naWeekend: "N/A (fin de semana)",
+                        notifClaudePeak: {
+                            title: "Claude Hora Pico",
+                            body: "Límites de sesión activos.",
+                        },
+                        notifClaudeOff: {
+                            title: "Claude Fuera de Pico",
+                            body: "Uso sin restricciones.",
+                        },
+                        notifGlmPeak: {
+                            title: "GLM Hora Pico",
+                            body: "Consumo de cuota a 3x activo.",
+                        },
+                        notifGlmOff: {
+                            title: "GLM Fuera de Pico",
+                            body: "Tarifa normal de cuota.",
+                        },
+                        notifXiaomiPeak: {
+                            title: "Xiaomi Hora Pico",
+                            body: "Precio estandar activo.",
+                        },
+                        notifXiaomiOff: {
+                            title: "Xiaomi Fuera de Pico",
+                            body: "20% de descuento activo.",
+                        },
+                        promoGlmTitle: "GLM 1× Cuota Off-Peak",
+                        promoGlmText:
+                            "<strong>GLM-5.1 y GLM-5-Turbo</strong> a 1x cuota fuera de horas pico. Válido hasta fin de junio 2026.",
+                        promoGlmPeak:
+                            "Tarifa estandar de 3x durante horas pico.",
+                        promoClaudeTitle: "Claude Promo Enterprise",
+                        promoClaudeText:
+                            "<strong>$1,000 en creditos de Claude Code y Claude Cowork</strong> por cada seat activado antes del 2 de julio.",
+                        promoClaudePeak: "Acceso prioritario en horas de alto trafico incluido.",
+                        promoXiaomiTitle: "Xiaomi 20% Descuento Off-Peak",
+                        promoXiaomiText:
+                            "<strong>Xiaomi AI</strong> ofrece 20% de descuento fuera de horas pico (9:00 AM – 5:00 PM PDT).",
+                        promoXiaomiPeak: "Precio estandar aplica durante horas pico.",
+                    },
+                };
+
+                var currentLang =
+                    ls.get("claude-peak3-lang") ||
+                    (navigator.language && navigator.language.startsWith("es")
+                        ? "es"
+                        : "en");
+                function t(key) {
+                    return LANGS[currentLang][key] || LANGS.en[key] || key;
+                }
+
+                // === Provider Config ===
+                const PROVIDERS = {
+                    claude: {
+                        key: "claude",
+                        peakStartUTC: 13,
+                        peakEndUTC: 19,
+                        weekdaysOnly: true,
+                        providerTimeRange: "13:00–19:00 UTC (05:00–11:00 PT)",
+                        peakColor: "var(--claude-peak)",
+                        safeColor: "var(--claude-safe)",
+                        peakGlow: "var(--claude-peak-glow)",
+                        safeGlow: "var(--claude-safe-glow)",
+                        promo: {
+                            start: new Date("2026-01-01T00:00:00Z"),
+                            end: new Date("2026-07-02T23:59:59Z"),
+                        },
+                    },
+                    glm: {
+                        key: "glm",
+                        peakStartUTC: 6,
+                        peakEndUTC: 10,
+                        weekdaysOnly: true,
+                        providerTimeRange:
+                            "14:00–18:00 UTC+8 (06:00–10:00 UTC)",
+                        peakColor: "var(--glm-peak)",
+                        safeColor: "var(--glm-safe)",
+                        peakGlow: "var(--glm-peak-glow)",
+                        safeGlow: "var(--glm-safe-glow)",
+                        promo: {
+                            start: new Date("2026-01-01T00:00:00Z"),
+                            end: new Date("2026-06-30T23:59:59Z"),
+                        },
+                    },
+                    xiaomi: {
+                        key: "xiaomi",
+                        peakStartUTC: 0,
+                        peakEndUTC: 16,
+                        weekdaysOnly: false,
+                        providerTimeRange:
+                            "00:00–16:00 UTC (Previous day 5:00 PM–9:00 AM PDT)",
+                        peakColor: "var(--xiaomi-peak)",
+                        safeColor: "var(--xiaomi-safe)",
+                        peakGlow: "var(--xiaomi-peak-glow)",
+                        safeGlow: "var(--xiaomi-safe-glow)",
+                        promo: {
+                            start: new Date("2026-01-01T00:00:00Z"),
+                            end: new Date("2099-12-31T23:59:59Z"),
+                        },
+                    },
+                };
+
+                // === Language Toggle ===
+                const langBtn = document.getElementById("langToggle");
+                function applyLang(lang) {
+                    currentLang = lang;
+                    ls.set("claude-peak3-lang", lang);
+                    langBtn.textContent = lang.toUpperCase();
+                    document.getElementById("pageTitle").textContent =
+                        t("pageTitle");
+                    document.querySelectorAll("[data-i18n]").forEach((el) => {
+                        const key = el.getAttribute("data-i18n");
+                        if (LANGS[lang][key]) el.textContent = LANGS[lang][key];
+                    });
+                    // Re-render everything that depends on language
+                    update();
+                    buildWeeklyTimeline();
+                    renderProviderPromos();
+                }
+                langBtn.addEventListener("click", () => {
+                    applyLang(currentLang === "en" ? "es" : "en");
+                });
+                applyLang(currentLang);
+
+                // === Theme ===
+                const themeBtn = document.getElementById("themeToggle");
+                function applyTheme(theme) {
+                    document.body.setAttribute("data-theme", theme);
+                    themeBtn.innerHTML =
+                        theme === "dark"
+                            ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>'
+                            : '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+                }
+                function osTheme() {
+                    return window.matchMedia("(prefers-color-scheme: dark)")
+                        .matches
+                        ? "dark"
+                        : "brand";
+                }
+                var userThemePref = ls.get("claude-peak3-theme");
+                applyTheme(userThemePref || osTheme());
+                window
+                    .matchMedia("(prefers-color-scheme: dark)")
+                    .addEventListener("change", () => {
+                        if (!userThemePref) applyTheme(osTheme());
+                    });
+                themeBtn.addEventListener("click", () => {
+                    const next =
+                        document.body.getAttribute("data-theme") === "dark"
+                            ? "brand"
+                            : "dark";
+                    if (next === osTheme()) {
+                        userThemePref = null;
+                        ls.del("claude-peak3-theme");
+                    } else {
+                        userThemePref = next;
+                        ls.set("claude-peak3-theme", next);
+                    }
+                    applyTheme(next);
+                });
+
+                // === Status Logic (generic per provider) ===
+                function isWeekend(date) {
+                    const d = date.getUTCDay();
+                    return d === 0 || d === 6;
+                }
+
+                function getPeakStatus(now, prov) {
+                    if (prov.weekdaysOnly && isWeekend(now)) return "OFF_PEAK";
+                    const utcH = now.getUTCHours();
+                    const utcM = now.getUTCMinutes();
+                    const totalMin = utcH * 60 + utcM;
+                    return totalMin >= prov.peakStartUTC * 60 &&
+                        totalMin < prov.peakEndUTC * 60
+                        ? "PEAK"
+                        : "OFF_PEAK";
+                }
+
+                function getNextTransition(now, status, prov) {
+                    const d = new Date(now);
+                    if (status === "PEAK") {
+                        const off = Date.UTC(
+                            d.getUTCFullYear(),
+                            d.getUTCMonth(),
+                            d.getUTCDate(),
+                            prov.peakEndUTC,
+                            0,
+                            0,
+                        );
+                        return { time: off, label: t("offPeakIn") };
+                    }
+                    const utcDay = d.getUTCDay();
+                    const utcHour = d.getUTCHours();
+                    // Weekday before today's peak
+                    if (
+                        utcDay >= 1 &&
+                        utcDay <= 5 &&
+                        utcHour < prov.peakStartUTC
+                    ) {
+                        const target = Date.UTC(
+                            d.getUTCFullYear(),
+                            d.getUTCMonth(),
+                            d.getUTCDate(),
+                            prov.peakStartUTC,
+                            0,
+                            0,
+                        );
+                        return { time: target, label: t("peakStartsIn") };
+                    }
+                    // After peak or weekend: find next weekday peak
+                    let daysAhead = 1;
+                    while (daysAhead <= 7) {
+                        const candidate = new Date(
+                            Date.UTC(
+                                d.getUTCFullYear(),
+                                d.getUTCMonth(),
+                                d.getUTCDate() + daysAhead,
+                            ),
+                        );
+                        if (
+                            candidate.getUTCDay() >= 1 &&
+                            candidate.getUTCDay() <= 5
+                        ) {
+                            const target = Date.UTC(
+                                candidate.getUTCFullYear(),
+                                candidate.getUTCMonth(),
+                                candidate.getUTCDate(),
+                                prov.peakStartUTC,
+                                0,
+                                0,
+                            );
+                            return { time: target, label: t("peakStartsIn") };
+                        }
+                        daysAhead++;
+                    }
+                    return null;
+                }
+
+                function getSessionBounds(now, status, prov) {
+                    const d = new Date(now);
+                    const yy = d.getUTCFullYear(),
+                        mo = d.getUTCMonth(),
+                        dd = d.getUTCDate();
+                    const utcDay = d.getUTCDay(),
+                        utcHour = d.getUTCHours();
+
+                    if (status === "PEAK") {
+                        return {
+                            start: Date.UTC(
+                                yy,
+                                mo,
+                                dd,
+                                prov.peakStartUTC,
+                                0,
+                                0,
+                            ),
+                            end: Date.UTC(yy, mo, dd, prov.peakEndUTC, 0, 0),
+                        };
+                    }
+
+                    // OFF_PEAK on weekday
+                    if (utcDay >= 1 && utcDay <= 5) {
+                        if (utcHour < prov.peakStartUTC) {
+                            // Before peak: previous day's end → today's start
+                            const prevDay = new Date(Date.UTC(yy, mo, dd - 1));
+                            const pvDay = prevDay.getUTCDay();
+                            let start;
+                            if (pvDay >= 1 && pvDay <= 5) {
+                                start = Date.UTC(
+                                    prevDay.getUTCFullYear(),
+                                    prevDay.getUTCMonth(),
+                                    prevDay.getUTCDate(),
+                                    prov.peakEndUTC,
+                                    0,
+                                    0,
+                                );
+                            } else {
+                                const back = pvDay === 0 ? 2 : 1;
+                                const fri = new Date(
+                                    Date.UTC(
+                                        prevDay.getUTCFullYear(),
+                                        prevDay.getUTCMonth(),
+                                        prevDay.getUTCDate() - back,
+                                    ),
+                                );
+                                start = Date.UTC(
+                                    fri.getUTCFullYear(),
+                                    fri.getUTCMonth(),
+                                    fri.getUTCDate(),
+                                    prov.peakEndUTC,
+                                    0,
+                                    0,
+                                );
+                            }
+                            return {
+                                start,
+                                end: Date.UTC(
+                                    yy,
+                                    mo,
+                                    dd,
+                                    prov.peakStartUTC,
+                                    0,
+                                    0,
+                                ),
+                            };
+                        } else {
+                            // After peak: today's end → next weekday start
+                            const start = Date.UTC(
+                                yy,
+                                mo,
+                                dd,
+                                prov.peakEndUTC,
+                                0,
+                                0,
+                            );
+                            const tomorrow = new Date(Date.UTC(yy, mo, dd + 1));
+                            const tDay = tomorrow.getUTCDay();
+                            let end;
+                            if (tDay >= 1 && tDay <= 5) {
+                                end = Date.UTC(
+                                    tomorrow.getUTCFullYear(),
+                                    tomorrow.getUTCMonth(),
+                                    tomorrow.getUTCDate(),
+                                    prov.peakStartUTC,
+                                    0,
+                                    0,
+                                );
+                            } else {
+                                const fwd = tDay === 6 ? 2 : 1;
+                                const mon = new Date(
+                                    Date.UTC(
+                                        tomorrow.getUTCFullYear(),
+                                        tomorrow.getUTCMonth(),
+                                        tomorrow.getUTCDate() + fwd,
+                                    ),
+                                );
+                                end = Date.UTC(
+                                    mon.getUTCFullYear(),
+                                    mon.getUTCMonth(),
+                                    mon.getUTCDate(),
+                                    prov.peakStartUTC,
+                                    0,
+                                    0,
+                                );
+                            }
+                            return { start, end };
+                        }
+                    }
+
+                    // Weekend: Fri end → Mon start
+                    const backFri = utcDay === 6 ? 1 : 2;
+                    const fri = new Date(Date.UTC(yy, mo, dd - backFri));
+                    const start = Date.UTC(
+                        fri.getUTCFullYear(),
+                        fri.getUTCMonth(),
+                        fri.getUTCDate(),
+                        prov.peakEndUTC,
+                        0,
+                        0,
+                    );
+                    const fwdMon = utcDay === 6 ? 2 : 1;
+                    const mon = new Date(Date.UTC(yy, mo, dd + fwdMon));
+                    const end = Date.UTC(
+                        mon.getUTCFullYear(),
+                        mon.getUTCMonth(),
+                        mon.getUTCDate(),
+                        prov.peakStartUTC,
+                        0,
+                        0,
+                    );
+                    return { start, end };
+                }
+
+                // === Formatters ===
+                function formatDuration(ms) {
+                    if (ms <= 0) return "0:00:00";
+                    const totalSec = Math.floor(ms / 1000);
+                    const h = Math.floor(totalSec / 3600);
+                    const m = Math.floor((totalSec % 3600) / 60);
+                    const s = totalSec % 60;
+                    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+                }
+
+                function formatLocalTime(utcHour, utcMinute) {
+                    const d = new Date();
+                    d.setUTCHours(utcHour, utcMinute || 0, 0, 0);
+                    return d.toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                    });
+                }
+
+                function getTimezoneName() {
+                    try {
+                        const tz =
+                            Intl.DateTimeFormat().resolvedOptions().timeZone;
+                        return tz === "Europe/Kiev" ? "Europe/Kyiv" : tz;
+                    } catch (e) {
+                        return "Local";
+                    }
+                }
+
+                // === Notifications ===
+                const notifBtn = document.getElementById("notifToggle");
+                const notifBanner = document.getElementById("notifBanner");
+                const notifBannerBtn =
+                    document.getElementById("notifBannerBtn");
+                const notifBannerClose =
+                    document.getElementById("notifBannerClose");
+                var notifEnabled = ls.get("claude-peak3-notif") === "on";
+                var notifDismissed =
+                    ls.get("claude-peak3-notif-dismissed") === "1";
+
+                function updateNotifUI() {
+                    notifBtn.innerHTML = notifEnabled
+                        ? '<svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+                        : '<svg viewBox="0 0 24 24"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+                    notifBtn.classList.toggle("active", notifEnabled);
+                    const showBanner =
+                        !notifEnabled &&
+                        !notifDismissed &&
+                        "Notification" in window &&
+                        Notification.permission !== "denied";
+                    notifBanner.style.display = showBanner ? "" : "none";
+                }
+                updateNotifUI();
+
+                async function enableNotifications() {
+                    if (!("Notification" in window)) return false;
+                    const perm =
+                        Notification.permission === "granted"
+                            ? "granted"
+                            : await Notification.requestPermission();
+                    if (perm !== "granted") return false;
+                    notifEnabled = true;
+                    ls.set("claude-peak3-notif", "on");
+                    updateNotifUI();
+                    return true;
+                }
+                function disableNotifications() {
+                    notifEnabled = false;
+                    ls.del("claude-peak3-notif");
+                    updateNotifUI();
+                }
+
+                notifBtn.addEventListener("click", async () => {
+                    notifEnabled
+                        ? disableNotifications()
+                        : await enableNotifications();
+                });
+                notifBannerBtn.addEventListener("click", async () => {
+                    if (await enableNotifications()) {
+                        notifDismissed = true;
+                        ls.set("claude-peak3-notif-dismissed", "1");
+                    }
+                });
+                notifBannerClose.addEventListener("click", function () {
+                    notifDismissed = true;
+                    ls.set("claude-peak3-notif-dismissed", "1");
+                    updateNotifUI();
+                });
+
+                function sendNotif(msgKey) {
+                    if (!notifEnabled || Notification.permission !== "granted")
+                        return;
+                    const msg = t(msgKey);
+                    if (!msg) return;
+                    new Notification(msg.title, { body: msg.body });
+                }
+
+                // === Promo Banners per Provider ===
+                function renderProviderPromos() {
+                    const now = new Date();
+                    for (const [, prov] of Object.entries(PROVIDERS)) {
+                        const container = document.getElementById(`${prov.key}Promo`);
+                        const content = document.getElementById(`${prov.key}PromoContent`);
+                        if (!container || !content) continue;
+
+                        // Check if promo is active
+                        if (!prov.promo || now < prov.promo.start || now > prov.promo.end) {
+                            container.style.display = "none";
+                            continue;
+                        }
+
+                        container.style.display = "";
+                        const status = getPeakStatus(now, prov);
+
+                        let titleKey, textKey, peakKey;
+                        if (prov.key === "claude") {
+                            titleKey = "promoClaudeTitle";
+                            textKey = "promoClaudeText";
+                            peakKey = "promoClaudePeak";
+                        } else if (prov.key === "glm") {
+                            titleKey = "promoGlmTitle";
+                            textKey = "promoGlmText";
+                            peakKey = "promoGlmPeak";
+                        } else if (prov.key === "xiaomi") {
+                            titleKey = "promoXiaomiTitle";
+                            textKey = "promoXiaomiText";
+                            peakKey = "promoXiaomiPeak";
+                        } else {
+                            continue;
+                        }
+
+                        content.innerHTML = `
+                            <div class="promo-header">
+                                <span class="promo-icon">!</span>
+                                <strong class="promo-text" style="color: var(--promo-accent)">${t(titleKey)}</strong>
+                            </div>
+                            <div class="promo-text">
+                                ${t(textKey)}
+                                ${status === "PEAK" ? "<br>" + t(peakKey) : ""}
+                            </div>`;
+                    }
+                    restorePromoStates();
+                }
+
+                // === Promo Toggle ===
+                function togglePromo(key) {
+                    const container = document.getElementById(`${key}Promo`);
+                    if (!container) return;
+                    const isCollapsed = container.classList.toggle("collapsed");
+                    const btn = container.querySelector(".promo-toggle");
+                    if (btn) btn.textContent = isCollapsed ? "+" : "−";
+                    ls.set(`claude-peak3-promo-${key}`, isCollapsed ? "collapsed" : "expanded");
+                }
+                window.togglePromo = togglePromo;
+
+                function restorePromoStates() {
+                    for (const key of ["claude", "glm", "xiaomi"]) {
+                        const state = ls.get(`claude-peak3-promo-${key}`);
+                        if (state === "collapsed") {
+                            const container = document.getElementById(`${key}Promo`);
+                            if (container) {
+                                container.classList.add("collapsed");
+                                const btn = container.querySelector(".promo-toggle");
+                                if (btn) btn.textContent = "+";
+                            }
+                        }
+                    }
+                }
+
+                // === Main Update ===
+                function update() {
+                    const now = new Date();
+
+                    for (const [, prov] of Object.entries(PROVIDERS)) {
+                        const k = prov.key;
+                        const status = getPeakStatus(now, prov);
+                        const isWeekendNow = isWeekend(now);
+
+                        // Notify on transition
+                        const prevKey = `prev${k.charAt(0).toUpperCase() + k.slice(1)}Status`;
+                        let prev;
+                        if (k === "claude") prev = prevClaudeStatus;
+                        else if (k === "glm") prev = prevGlmStatus;
+                        else prev = prevXiaomiStatus;
+
+                        if (prev !== null && status !== prev) {
+                            if (status === "PEAK") {
+                                const notifKey = k === "claude" ? "notifClaudePeak" : k === "glm" ? "notifGlmPeak" : "notifXiaomiPeak";
+                                sendNotif(notifKey);
+                            } else {
+                                const notifKey = k === "claude" ? "notifClaudeOff" : k === "glm" ? "notifGlmOff" : "notifXiaomiOff";
+                                sendNotif(notifKey);
+                            }
+                        }
+                        if (k === "claude") prevClaudeStatus = status;
+                        else if (k === "glm") prevGlmStatus = status;
+                        else prevXiaomiStatus = status;
+
+                        // Card elements
+                        const card = document.getElementById(`${k}Card`);
+                        const dot = document.getElementById(`${k}Dot`);
+                        const statusText = document.getElementById(
+                            `${k}StatusText`,
+                        );
+                        const statusSub = document.getElementById(
+                            `${k}StatusSub`,
+                        );
+                        const countdown = document.getElementById(
+                            `${k}Countdown`,
+                        );
+                        const countdownLabel = document.getElementById(
+                            `${k}CountdownLabel`,
+                        );
+                        const progress = document.getElementById(
+                            `${k}Progress`,
+                        );
+                        const peakWindow = document.getElementById(
+                            `${k}PeakWindow`,
+                        );
+
+                        // Colors
+                        const peakColor =
+                            status === "PEAK" ? prov.peakColor : prov.safeColor;
+                        card.style.setProperty("--indicator-color", peakColor);
+                        card.style.setProperty(
+                            "--glow-color",
+                            status === "PEAK" ? prov.peakGlow : prov.safeGlow,
+                        );
+
+                        // Dot pulse only during peak
+                        dot.classList.toggle("pulse", status === "PEAK");
+
+                        // Status text
+                        if (isWeekendNow && status === "OFF_PEAK") {
+                            statusText.textContent = t("offPeak");
+                            statusSub.textContent = t("weekend");
+                        } else if (status === "PEAK") {
+                            statusText.textContent = t("peak");
+                            statusSub.textContent = t("sessionLimits");
+                        } else {
+                            statusText.textContent = t("offPeak");
+                            statusSub.textContent = t("unrestricted");
+                        }
+
+                        // Countdown
+                        const transition = getNextTransition(now, status, prov);
+                        if (transition) {
+                            const remaining = transition.time - now.getTime();
+                            countdown.textContent = formatDuration(remaining);
+                            countdownLabel.textContent = transition.label;
+                        } else {
+                            countdown.textContent = "";
+                            countdownLabel.textContent = "";
+                        }
+
+                        // Progress bar
+                        const bounds = getSessionBounds(now, status, prov);
+                        if (bounds) {
+                            const elapsed = now.getTime() - bounds.start;
+                            const total = bounds.end - bounds.start;
+                            const pct = Math.min(
+                                100,
+                                Math.max(0, (elapsed / total) * 100),
+                            );
+                            progress.style.width = pct + "%";
+                            progress.style.background =
+                                status === "PEAK"
+                                    ? prov.peakColor
+                                    : prov.safeColor;
+                        } else {
+                            progress.style.width = "0%";
+                        }
+
+                        // Peak window in local time
+                        var peakProviderEl = document.getElementById(
+                            `${k}PeakProvider`,
+                        );
+                        var tzShort = getTimezoneName();
+                        if (isWeekendNow) {
+                            peakWindow.textContent = t("naWeekend");
+                            peakProviderEl.textContent = "";
+                        } else {
+                            peakWindow.textContent = `${formatLocalTime(prov.peakStartUTC)}–${formatLocalTime(prov.peakEndUTC)} (${tzShort})`;
+                            peakProviderEl.textContent = prov.providerTimeRange;
+                        }
+                    }
+
+                    // Main clock
+                    var mainClock = document.getElementById("mainClock");
+                    var timeStr = now.toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                    });
+                    mainClock.textContent =
+                        t("localTimeLabel") +
+                        " " +
+                        timeStr +
+                        " " +
+                        getTimezoneName();
+
+                    // TZ info
+                    const tz = getTimezoneName();
+                    const claudeLocal = `${formatLocalTime(13)}–${formatLocalTime(19)}`;
+                    const glmLocal = `${formatLocalTime(6)}–${formatLocalTime(10)}`;
+                    const xiaomiLocal = `${formatLocalTime(0)}–${formatLocalTime(16)}`;
+                    document.getElementById("tzInfo").textContent =
+                        `${tz} · Claude ${claudeLocal} · GLM ${glmLocal} · Xiaomi ${xiaomiLocal}`;
+                }
+
+                // === Weekly Timeline ===
+                function getLocalDaySegments(localMidnightTs, prov) {
+                    const raw = [];
+                    let cursor = localMidnightTs;
+                    const end = localMidnightTs + DAY_MS;
+
+                    while (cursor < end) {
+                        const d = new Date(cursor);
+                        const utcDay = d.getUTCDay();
+                        const isWknd =
+                            prov.weekdaysOnly && (utcDay === 0 || utcDay === 6);
+
+                        let type, segEnd;
+                        if (isWknd) {
+                            type = "offpeak";
+                            const nextUtcMid = Date.UTC(
+                                d.getUTCFullYear(),
+                                d.getUTCMonth(),
+                                d.getUTCDate() + 1,
+                            );
+                            segEnd = Math.min(nextUtcMid, end);
+                        } else {
+                            const utcDayStart = Date.UTC(
+                                d.getUTCFullYear(),
+                                d.getUTCMonth(),
+                                d.getUTCDate(),
+                            );
+                            const peakStart =
+                                utcDayStart + prov.peakStartUTC * 3600000;
+                            const peakEnd =
+                                utcDayStart + prov.peakEndUTC * 3600000;
+                            const nextUtcMid = utcDayStart + DAY_MS;
+
+                            if (cursor < peakStart) {
+                                type = "offpeak";
+                                segEnd = Math.min(peakStart, end);
+                            } else if (cursor < peakEnd) {
+                                type = prov.key + "-peak";
+                                segEnd = Math.min(peakEnd, end);
+                            } else {
+                                type = "offpeak";
+                                segEnd = Math.min(nextUtcMid, end);
+                            }
+                        }
+
+                        raw.push({
+                            type,
+                            startMs: cursor - localMidnightTs,
+                            endMs: segEnd - localMidnightTs,
+                        });
+                        cursor = segEnd;
+                    }
+
+                    // Merge adjacent same-type segments
+                    const merged = [raw[0]];
+                    for (let i = 1; i < raw.length; i++) {
+                        const last = merged[merged.length - 1];
+                        if (raw[i].type === last.type) {
+                            last.endMs = raw[i].endMs;
+                        } else {
+                            merged.push(raw[i]);
+                        }
+                    }
+                    return merged;
+                }
+
+                function formatMsAsTime(ms) {
+                    const h = Math.floor(ms / 3600000);
+                    const m = Math.floor((ms % 3600000) / 60000);
+                    return (
+                        String(h).padStart(2, "0") +
+                        ":" +
+                        String(m).padStart(2, "0")
+                    );
+                }
+
+                function buildWeeklyTimeline() {
+                    const container = document.getElementById("wtDays");
+                    container.innerHTML = "";
+                    const now = new Date();
+                    const nowTs = now.getTime();
+
+                    // Time scale row
+                    const scaleRow = document.createElement("div");
+                    scaleRow.className = "wt-scale";
+                    const scaleGutter = document.createElement("div");
+                    scaleGutter.className = "wt-scale-gutter";
+                    scaleRow.appendChild(scaleGutter);
+                    const scaleTrack = document.createElement("div");
+                    scaleTrack.className = "wt-scale-track";
+                    for (const h of [0, 6, 12, 18, 24]) {
+                        const tick = document.createElement("span");
+                        tick.className = "wt-tick";
+                        tick.style.left = (h / 24) * 100 + "%";
+                        tick.textContent = String(h).padStart(2, "0") + ":00";
+                        scaleTrack.appendChild(tick);
+                    }
+                    scaleRow.appendChild(scaleTrack);
+                    container.appendChild(scaleRow);
+
+                    // Find local Monday
+                    const localDay = now.getDay();
+                    const daysFromMon = localDay === 0 ? 6 : localDay - 1;
+                    const monLocal = new Date(
+                        now.getFullYear(),
+                        now.getMonth(),
+                        now.getDate() - daysFromMon,
+                    );
+                    const dayLabels = [
+                        "Mo",
+                        "Tu",
+                        "We",
+                        "Th",
+                        "Fr",
+                        "Sa",
+                        "Su",
+                    ];
+
+                    for (let i = 0; i < 7; i++) {
+                        const dayLocal = new Date(
+                            monLocal.getFullYear(),
+                            monLocal.getMonth(),
+                            monLocal.getDate() + i,
+                        );
+                        const dayStartTs = dayLocal.getTime();
+                        const dayEndTs = dayStartTs + DAY_MS;
+                        const isToday = nowTs >= dayStartTs && nowTs < dayEndTs;
+
+                        const row = document.createElement("div");
+                        row.className = "wt-row" + (isToday ? " is-today" : "");
+
+                        const label = document.createElement("div");
+                        label.className = "wt-day-label";
+                        label.textContent = dayLabels[i];
+                        row.appendChild(label);
+
+                        const barWrap = document.createElement("div");
+                        barWrap.className = "wt-bar-wrap";
+
+                        // Get segments for both providers
+                        const claudeSegs = getLocalDaySegments(
+                            dayStartTs,
+                            PROVIDERS.claude,
+                        );
+                        const glmSegs = getLocalDaySegments(
+                            dayStartTs,
+                            PROVIDERS.glm,
+                        );
+
+                        // Combine into unified segments: walk through both, splitting at boundaries
+                        const combined = combineSegments(claudeSegs, glmSegs);
+
+                        for (const s of combined) {
+                            const seg = document.createElement("div");
+                            let cls = "wt-seg";
+                            if (s.isClaudePeak && s.isGlmPeak) {
+                                cls += " wt-seg-claude-peak"; // show Claude color on overlap (shouldn't happen with current config)
+                            } else if (s.isClaudePeak) {
+                                cls += " wt-seg-claude-peak";
+                            } else if (s.isGlmPeak) {
+                                cls += " wt-seg-glm-peak";
+                            } else {
+                                cls += " wt-seg-offpeak";
+                            }
+                            seg.className = cls;
+                            seg.style.flex = (s.endMs - s.startMs).toString();
+
+                            // Build tooltip
+                            const parts = [];
+                            if (s.isClaudePeak)
+                                parts.push(
+                                    t("claudePeakTip") +
+                                        ": " +
+                                        formatMsAsTime(s.startMs) +
+                                        "–" +
+                                        formatMsAsTime(s.endMs),
+                                );
+                            if (s.isGlmPeak)
+                                parts.push(
+                                    t("glmPeakTip") +
+                                        ": " +
+                                        formatMsAsTime(s.startMs) +
+                                        "–" +
+                                        formatMsAsTime(s.endMs),
+                                );
+                            if (!parts.length)
+                                parts.push(
+                                    t("offPeakTip") +
+                                        ": " +
+                                        formatMsAsTime(s.startMs) +
+                                        "–" +
+                                        formatMsAsTime(s.endMs),
+                                );
+                            seg.dataset.tooltip = parts.join(" | ");
+
+                            const segStartTs = dayStartTs + s.startMs;
+                            const segEndTs = dayStartTs + s.endMs;
+                            if (nowTs >= segEndTs) seg.classList.add("past");
+                            else if (nowTs >= segStartTs && nowTs < segEndTs)
+                                seg.classList.add("current");
+                            barWrap.appendChild(seg);
+                        }
+
+                        // Now indicator
+                        if (isToday) {
+                            const pct = ((nowTs - dayStartTs) / DAY_MS) * 100;
+                            const nowLine = document.createElement("div");
+                            nowLine.className = "wt-now";
+                            nowLine.style.left = pct + "%";
+                            barWrap.appendChild(nowLine);
+                        }
+
+                        row.appendChild(barWrap);
+                        container.appendChild(row);
+                    }
+                }
+
+                // Combine two provider segment arrays into unified segments with flags
+                function combineSegments(claudeSegs, glmSegs) {
+                    // Collect all boundaries
+                    const boundaries = new Set([0, DAY_MS]);
+                    for (const s of claudeSegs) {
+                        boundaries.add(s.startMs);
+                        boundaries.add(s.endMs);
+                    }
+                    for (const s of glmSegs) {
+                        boundaries.add(s.startMs);
+                        boundaries.add(s.endMs);
+                    }
+                    const sorted = [...boundaries].sort((a, b) => a - b);
+
+                    const result = [];
+                    for (let i = 0; i < sorted.length - 1; i++) {
+                        const startMs = sorted[i];
+                        const endMs = sorted[i + 1];
+                        if (endMs - startMs <= 0) continue;
+
+                        const midMs = (startMs + endMs) / 2;
+                        const isClaudePeak = claudeSegs.some(
+                            (s) =>
+                                midMs >= s.startMs &&
+                                midMs < s.endMs &&
+                                s.type === "claude-peak",
+                        );
+                        const isGlmPeak = glmSegs.some(
+                            (s) =>
+                                midMs >= s.startMs &&
+                                midMs < s.endMs &&
+                                s.type === "glm-peak",
+                        );
+                        result.push({
+                            startMs,
+                            endMs,
+                            isClaudePeak,
+                            isGlmPeak,
+                        });
+                    }
+                    return result;
+                }
+
+                // === Tooltip ===
+                const tooltip = document.getElementById("wtTooltip");
+                const wtContainer = document.getElementById("wtDays");
+                wtContainer.addEventListener(
+                    "mouseenter",
+                    (e) => {
+                        const seg = e.target.closest(".wt-seg");
+                        if (!seg || !seg.dataset.tooltip) return;
+                        tooltip.textContent = seg.dataset.tooltip;
+                        tooltip.classList.add("visible");
+                    },
+                    true,
+                );
+                wtContainer.addEventListener(
+                    "mousemove",
+                    (e) => {
+                        tooltip.style.left = e.clientX + 10 + "px";
+                        tooltip.style.top = e.clientY - 32 + "px";
+                    },
+                    true,
+                );
+                wtContainer.addEventListener(
+                    "mouseleave",
+                    (e) => {
+                        const seg = e.target.closest(".wt-seg");
+                        if (!seg) return;
+                        tooltip.classList.remove("visible");
+                    },
+                    true,
+                );
+
+                // === Service Status ===
+                const STATUS_COMPONENTS = [
+                    "claude.ai",
+                    "Claude API",
+                    "Claude Code",
+                ];
+                const STATUS_LABELS = {
+                    operational: "Operational",
+                    degraded_performance: "Degraded",
+                    partial_outage: "Partial outage",
+                    major_outage: "Major outage",
+                    under_maintenance: "Maintenance",
+                };
+
+                async function fetchStatus() {
+                    const card = document.getElementById("statusCard");
+                    const container = document.getElementById("statusRows");
+                    try {
+                        const res = await fetch(
+                            "https://status.claude.com/api/v2/summary.json",
+                        );
+                        if (!res.ok) throw new Error(res.status);
+                        const data = await res.json();
+
+                        const components = data.components.filter((c) =>
+                            STATUS_COMPONENTS.some((name) =>
+                                c.name.includes(name),
+                            ),
+                        );
+
+                        let html = "";
+                        for (const comp of components) {
+                            const label =
+                                STATUS_LABELS[comp.status] || comp.status;
+                            const displayName =
+                                STATUS_COMPONENTS.find((n) =>
+                                    comp.name.includes(n),
+                                ) || comp.name;
+                            html += `<div class="status-row">
+          <span class="status-dot ${comp.status}"></span>
+          <span class="status-name">${displayName}</span>
+          <span class="status-label">${label}</span>
+        </div>`;
+                        }
+
+                        const incidents = (data.incidents || []).filter(
+                            (inc) => inc.status !== "resolved",
+                        );
+                        for (const inc of incidents.slice(0, 2)) {
+                            html += `<div class="status-incident">${inc.name}</div>`;
+                        }
+
+                        container.innerHTML = html;
+                        card.style.display = "";
+                    } catch (e) {
+                        // Still show the card with GLM note even if Claude status fails
+                        const glmNote =
+                            document.getElementById("glmStatusNote");
+                        if (glmNote) card.style.display = glmNote ? "" : "none";
+                        else card.style.display = "none";
+                    }
+                }
+
+                // === Init ===
+                buildWeeklyTimeline();
+                update();
+                renderProviderPromos();
+                fetchStatus();
+                setInterval(() => {
+                    update();
+                    buildWeeklyTimeline();
+                }, 1000);
+                setInterval(function () {
+                    renderProviderPromos();
+                }, 3600000);
+                setInterval(fetchStatus, 300000);
+            })();
+        </script>
+        <!-- Cloudflare Pages Analytics -->
+        <script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon='{"token": "a93767f81c8a4da8afe342c3cb5d647c"}'
+        ></script>
+        <!-- Cloudflare Pages Analytics -->
+    </body>
+</html>

@@ -1,5 +1,13 @@
-*
-!.gitignore
-!CLAUDE.md
-!HorasPico.md
-!AiPeakHoursMonitor.html
+# Sensibles — contienen API tokens
+SetGLM47.ps1
+SetGLM51.ps1
+
+# Archivos de sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+*.suo
+*.user
